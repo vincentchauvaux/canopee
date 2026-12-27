@@ -856,6 +856,7 @@ Revue posture : middleware, NextAuth, garde-fous admin API, headers, Zod, upload
 - ✅ Presets minuteur (déc. 2026) : plus de boutons 1–4 min. Un cœur dans le cercle enregistre la durée ; les favoris apparaissent en boutons simples, propres à chaque profil.
 - ✅ Déployé sur VPS (déc. 2026) : `Carol` @ `a65e074` — pull, build, `pm2 restart canopee`.
 - ✅ Minuteur (déc. 2026) : le bouton Reset n&apos;apparaît que lorsque le minuteur est en pause.
+- ✅ Déployé sur VPS (déc. 2026) : `Carol` @ `6be1cb1` — pull, build, `pm2 restart canopee`.
 - ✅ Volume musique : slider dans `MusicPlayer` et `GlobalAudioBar` (masqué sur iPhone — Safari ignore le volume logiciel HTML).
 - ✅ Minuteur : boutons ±1 min à l&apos;intérieur du cercle.
 - ✅ Fix gong minuteur : reprise AudioContext renforcée + repli contexte éphémère si suspendu en fin de décompte.
