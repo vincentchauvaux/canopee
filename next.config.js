@@ -1,3 +1,8 @@
+const dns = require("dns");
+
+// Le VPS joint Google en IPv6 et reçoit 403 sur /oauth2/v3/certs.
+dns.setDefaultResultOrder("ipv4first");
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
