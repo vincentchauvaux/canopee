@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { useAudioPlayer } from "@/contexts/AudioPlayerContext";
 import { isIosDevice } from "@/lib/device";
-import { getCategoryLabel } from "@/lib/yoga-playlist";
 
 function formatTime(seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -25,7 +24,7 @@ export function GlobalAudioBar() {
     isActive,
     status,
     currentTrack,
-    category,
+    queueLabel,
     currentTime,
     duration,
     volume,
@@ -129,7 +128,7 @@ export function GlobalAudioBar() {
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium text-text-dark">{currentTrack.title}</p>
             <p className="truncate text-xs text-text-dark/60">
-              {category ? getCategoryLabel(category) : ""} · {formatTime(displayTime)} /{" "}
+              {queueLabel ?? ""} · {formatTime(displayTime)} /{" "}
               {formatTime(duration)}
             </p>
           </div>

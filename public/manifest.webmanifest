@@ -1,0 +1,18 @@
+{
+  "name": "Canopée",
+  "short_name": "Canopée",
+  "description": "Studio de yoga Canopée — outils cours et musique",
+  "start_url": "/admin/outils",
+  "display": "standalone",
+  "background_color": "#F2E8C9",
+  "theme_color": "#264E36",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "/images/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

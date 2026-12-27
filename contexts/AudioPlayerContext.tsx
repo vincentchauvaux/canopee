@@ -10,7 +10,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { resolveCachedPlaybackUrl } from "@/lib/audio-offline";
 import {
+  getCategoryLabel,
   getCategoryTracks,
   getTrackById,
   type PlaylistCategory,
@@ -23,24 +25,29 @@ interface AudioPlayerContextValue {
   status: PlayerStatus;
   isActive: boolean;
   category: PlaylistCategory | null;
+  queueLabel: string | null;
   trackIndex: number;
   currentTrack: YogaTrack | null;
   volume: number;
   currentTime: number;
   duration: number;
   loopPlaylist: boolean;
+  keepScreenOn: boolean;
   playCategory: (category: PlaylistCategory, startIndex?: number) => void;
   playTrack: (trackId: string) => void;
+  playTracks: (tracks: YogaTrack[], startIndex?: number, label?: string) => void;
   togglePlay: () => void;
   stop: () => void;
   nextTrack: () => void;
   previousTrack: () => void;
   setVolume: (value: number) => void;
   setLoopPlaylist: (value: boolean) => void;
+  setKeepScreenOn: (value: boolean) => void;
   seekTo: (time: number) => void;
 }
 
 const AudioPlayerContext = createContext<AudioPlayerContextValue | null>(null);
+const KEEP_SCREEN_KEY = "canopee-keep-screen-on";
 
 function isAbortError(error: unknown) {
   return error instanceof Error && error.name === "AbortError";
@@ -59,10 +66,15 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   const categoryRef = useRef<PlaylistCategory | null>(null);
   const trackIndexRef = useRef(0);
   const tracksRef = useRef<YogaTrack[]>([]);
+  const objectUrlRef = useRef<string | null>(null);
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
 
   const loopPlaylistRef = useRef(true);
   const volumeRef = useRef(0.75);
+  const keepScreenOnRef = useRef(true);
   const playNextRef = useRef<() => void>(() => {});
+  const togglePlayRef = useRef<() => void>(() => {});
+  const playPreviousRef = useRef<() => void>(() => {});
   const wantsToPlayRef = useRef(false);
   const pauseIsIntentionalRef = useRef(false);
   const playRequestIdRef = useRef(0);
@@ -72,18 +84,62 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<PlayerStatus>("idle");
   const [isActive, setIsActive] = useState(false);
   const [category, setCategory] = useState<PlaylistCategory | null>(null);
+  const [queueLabel, setQueueLabel] = useState<string | null>(null);
   const [trackIndex, setTrackIndex] = useState(0);
   const [currentTrack, setCurrentTrack] = useState<YogaTrack | null>(null);
   const [volume, setVolumeState] = useState(0.75);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [loopPlaylist, setLoopPlaylistState] = useState(true);
+  const [keepScreenOn, setKeepScreenOnState] = useState(true);
 
   const clearResumeTimer = useCallback(() => {
     if (resumeTimerRef.current !== null) {
       window.clearTimeout(resumeTimerRef.current);
       resumeTimerRef.current = null;
     }
+  }, []);
+
+  const releaseObjectUrl = useCallback(() => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+  }, []);
+
+  const releaseWakeLock = useCallback(async () => {
+    if (!wakeLockRef.current) return;
+    try {
+      await wakeLockRef.current.release();
+    } catch {
+      // ignore
+    }
+    wakeLockRef.current = null;
+  }, []);
+
+  const requestWakeLock = useCallback(async () => {
+    if (!keepScreenOnRef.current || !wantsToPlayRef.current) return;
+    if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+    try {
+      wakeLockRef.current = await navigator.wakeLock.request("screen");
+    } catch {
+      // Android peut refuser si l'onglet n'est pas au premier plan.
+    }
+  }, []);
+
+  const updateMediaSession = useCallback((track: YogaTrack | null, playing: boolean) => {
+    if (!("mediaSession" in navigator)) return;
+    if (!track) {
+      navigator.mediaSession.metadata = null;
+      navigator.mediaSession.playbackState = "none";
+      return;
+    }
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: track.title,
+      artist: track.artist,
+      album: "Canopée",
+    });
+    navigator.mediaSession.playbackState = playing ? "playing" : "paused";
   }, []);
 
   const requestPlay = useCallback(
@@ -99,37 +155,62 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
           errorRetriesRef.current = 0;
           setStatus("playing");
           setIsActive(true);
+          void requestWakeLock();
         })
         .catch((error: unknown) => {
           if (requestId !== playRequestIdRef.current) return;
-          // Changement de piste / play() concurrent : ne pas afficher Pause.
           if (isAbortError(error)) return;
           setStatus("paused");
           setIsActive(true);
         });
     },
-    [],
+    [requestWakeLock],
   );
 
   const loadTrack = useCallback(
-    (track: YogaTrack, shouldPlay: boolean) => {
+    async (track: YogaTrack, shouldPlay: boolean) => {
       const audio = audioRef.current;
       if (!audio) return;
 
       playRequestIdRef.current += 1;
       clearResumeTimer();
       setCurrentTrack(track);
-      audio.src = track.src;
-      audio.volume = volumeRef.current;
       setCurrentTime(0);
       setDuration(track.durationSeconds);
+      updateMediaSession(track, shouldPlay);
+
+      releaseObjectUrl();
+      let playbackUrl = track.src;
+      if (track.src.startsWith("/audio/")) {
+        const resolved = await resolveCachedPlaybackUrl(track.src);
+        playbackUrl = resolved.url;
+        if (resolved.revoke) objectUrlRef.current = resolved.url;
+      }
+
+      audio.src = playbackUrl;
+      audio.volume = volumeRef.current;
 
       if (shouldPlay) {
         setIsActive(true);
         void requestPlay(audio);
       }
     },
-    [clearResumeTimer, requestPlay],
+    [clearResumeTimer, releaseObjectUrl, requestPlay, updateMediaSession],
+  );
+
+  const playTracks = useCallback(
+    (tracks: YogaTrack[], startIndex = 0, label?: string) => {
+      if (tracks.length === 0) return;
+      const index = Math.min(Math.max(startIndex, 0), tracks.length - 1);
+      categoryRef.current = null;
+      tracksRef.current = tracks;
+      trackIndexRef.current = index;
+      setCategory(null);
+      setQueueLabel(label ?? "Playlist");
+      setTrackIndex(index);
+      void loadTrack(tracks[index], true);
+    },
+    [loadTrack],
   );
 
   const playCategory = useCallback(
@@ -141,8 +222,9 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       tracksRef.current = tracks;
       trackIndexRef.current = startIndex;
       setCategory(nextCategory);
+      setQueueLabel(getCategoryLabel(nextCategory));
       setTrackIndex(startIndex);
-      loadTrack(tracks[startIndex], true);
+      void loadTrack(tracks[startIndex], true);
     },
     [loadTrack],
   );
@@ -159,8 +241,9 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       tracksRef.current = tracks;
       trackIndexRef.current = index >= 0 ? index : 0;
       setCategory(track.category);
+      setQueueLabel(getCategoryLabel(track.category));
       setTrackIndex(index >= 0 ? index : 0);
-      loadTrack(track, true);
+      void loadTrack(track, true);
     },
     [loadTrack],
   );
@@ -176,6 +259,8 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
         pauseIsIntentionalRef.current = true;
         setStatus("idle");
         setIsActive(false);
+        updateMediaSession(null, false);
+        void releaseWakeLock();
         return;
       }
       nextIndex = 0;
@@ -183,8 +268,8 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
 
     trackIndexRef.current = nextIndex;
     setTrackIndex(nextIndex);
-    loadTrack(tracks[nextIndex], true);
-  }, [loadTrack]);
+    void loadTrack(tracks[nextIndex], true);
+  }, [loadTrack, releaseWakeLock, updateMediaSession]);
 
   const playPrevious = useCallback(() => {
     const audio = audioRef.current;
@@ -203,7 +288,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
 
     trackIndexRef.current = prevIndex;
     setTrackIndex(prevIndex);
-    loadTrack(tracks[prevIndex], true);
+    void loadTrack(tracks[prevIndex], true);
   }, [loadTrack]);
 
   const togglePlay = useCallback(() => {
@@ -216,11 +301,13 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       clearResumeTimer();
       audio.pause();
       setStatus("paused");
+      updateMediaSession(currentTrack, false);
+      void releaseWakeLock();
       return;
     }
 
     void requestPlay(audio);
-  }, [clearResumeTimer, currentTrack, requestPlay]);
+  }, [clearResumeTimer, currentTrack, releaseWakeLock, requestPlay, updateMediaSession]);
 
   const stop = useCallback(() => {
     const audio = audioRef.current;
@@ -235,7 +322,9 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     setStatus("idle");
     setIsActive(false);
     setCurrentTime(0);
-  }, [clearResumeTimer]);
+    updateMediaSession(null, false);
+    void releaseWakeLock();
+  }, [clearResumeTimer, releaseWakeLock, updateMediaSession]);
 
   const setVolume = useCallback((value: number) => {
     const clamped = Math.min(Math.max(value, 0), 1);
@@ -251,6 +340,20 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     setLoopPlaylistState(value);
   }, []);
 
+  const setKeepScreenOn = useCallback(
+    (value: boolean) => {
+      keepScreenOnRef.current = value;
+      setKeepScreenOnState(value);
+      window.localStorage.setItem(KEEP_SCREEN_KEY, value ? "1" : "0");
+      if (value) {
+        void requestWakeLock();
+      } else {
+        void releaseWakeLock();
+      }
+    },
+    [releaseWakeLock, requestWakeLock],
+  );
+
   const seekTo = useCallback((time: number) => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -265,6 +368,16 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   }, [duration]);
 
   playNextRef.current = playNext;
+  togglePlayRef.current = togglePlay;
+  playPreviousRef.current = playPrevious;
+
+  useEffect(() => {
+    const stored = window.localStorage.getItem(KEEP_SCREEN_KEY);
+    if (stored === "0") {
+      keepScreenOnRef.current = false;
+      setKeepScreenOnState(false);
+    }
+  }, []);
 
   useEffect(() => {
     const audio = new Audio();
@@ -280,6 +393,10 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       errorRetriesRef.current = 0;
       setStatus("playing");
       setIsActive(true);
+      if ("mediaSession" in navigator) {
+        navigator.mediaSession.playbackState = "playing";
+      }
+      void requestWakeLock();
     };
     const onPause = () => {
       if (audio.ended) return;
@@ -322,10 +439,15 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       audio.src = src;
       audio.load();
     };
-    const onVisibility = () => {
-      if (document.visibilityState !== "visible") return;
+    const resumeIfNeeded = () => {
       if (!wantsToPlayRef.current || !audio.paused || audio.ended) return;
       void requestPlay(audio);
+      void requestWakeLock();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        resumeIfNeeded();
+      }
     };
 
     audio.addEventListener("timeupdate", onTimeUpdate);
@@ -335,9 +457,37 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
     audio.addEventListener("pause", onPause);
     audio.addEventListener("error", onError);
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pageshow", resumeIfNeeded);
+    window.addEventListener("focus", resumeIfNeeded);
+
+    const keepAlive = window.setInterval(() => {
+      if (!wantsToPlayRef.current || audio.ended) return;
+      if (audio.paused) void requestPlay(audio);
+    }, 2000);
+
+    if ("mediaSession" in navigator) {
+      navigator.mediaSession.setActionHandler("play", () => {
+        if (audio.paused) togglePlayRef.current();
+      });
+      navigator.mediaSession.setActionHandler("pause", () => {
+        if (!audio.paused) togglePlayRef.current();
+      });
+      navigator.mediaSession.setActionHandler("previoustrack", () => {
+        playPreviousRef.current();
+      });
+      navigator.mediaSession.setActionHandler("nexttrack", () => {
+        playNextRef.current();
+      });
+      navigator.mediaSession.setActionHandler("stop", () => {
+        pauseIsIntentionalRef.current = true;
+        wantsToPlayRef.current = false;
+        audio.pause();
+      });
+    }
 
     return () => {
       clearResumeTimer();
+      window.clearInterval(keepAlive);
       pauseIsIntentionalRef.current = true;
       audio.pause();
       audio.removeEventListener("timeupdate", onTimeUpdate);
@@ -347,9 +497,13 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener("pause", onPause);
       audio.removeEventListener("error", onError);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pageshow", resumeIfNeeded);
+      window.removeEventListener("focus", resumeIfNeeded);
+      releaseObjectUrl();
+      void releaseWakeLock();
       audioRef.current = null;
     };
-  }, [clearResumeTimer, requestPlay]);
+  }, [clearResumeTimer, releaseObjectUrl, releaseWakeLock, requestPlay, requestWakeLock]);
 
   useEffect(() => {
     document.body.classList.toggle("audio-bar-active", isActive);
@@ -361,40 +515,48 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       status,
       isActive,
       category,
+      queueLabel,
       trackIndex,
       currentTrack,
       volume,
       currentTime,
       duration,
       loopPlaylist,
+      keepScreenOn,
       playCategory,
       playTrack,
+      playTracks,
       togglePlay,
       stop,
       nextTrack: playNext,
       previousTrack: playPrevious,
       setVolume,
       setLoopPlaylist,
+      setKeepScreenOn,
       seekTo,
     }),
     [
       status,
       isActive,
       category,
+      queueLabel,
       trackIndex,
       currentTrack,
       volume,
       currentTime,
       duration,
       loopPlaylist,
+      keepScreenOn,
       playCategory,
       playTrack,
+      playTracks,
       togglePlay,
       stop,
       playNext,
       playPrevious,
       setVolume,
       setLoopPlaylist,
+      setKeepScreenOn,
       seekTo,
     ],
   );

@@ -91,6 +91,6 @@ export const config = {
   matcher: [
     "/admin/:path*",
     "/api/:path*",
-    "/((?!_next/static|_next/image|favicon.ico|audio/|images/|icon.png|apple-icon.png).*)",
+    "/((?!_next/static|_next/image|favicon.ico|audio/|images/|icon.png|apple-icon.png|manifest.webmanifest).*)",
   ],
 };

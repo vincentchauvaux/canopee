@@ -233,7 +233,7 @@ Le site présente le cours de Yin Yoga avec les informations suivantes :
 - `app/cookies/page.tsx` - Politique cookies (session NextAuth, consentement)
 - `app/profile/page.tsx` - Page de profil : informations personnelles (prénom, nom, téléphone, date de naissance, photo de profil). Photo via upload (max 5MB) ou URL. **Plus de section réservations / appel à `/api/bookings` côté front** (mars 2026). Admins : section « Actions rapides » (agenda, actualités, panel admin). **Responsive mobile** (juillet 2026) : en-tête profil sans débordement horizontal.
 - `app/admin/page.tsx` - Dashboard administrateur (stats cours, actualités, utilisateurs — lien vers Outils cours)
-- `app/admin/outils/page.tsx` - Outils cours admin : minuteur circulaire (1–4 min) et lecteur musique zen par catégories
+- `app/admin/outils/page.tsx` - Outils cours admin : minuteur circulaire (1–4 min) et lecteur musique zen (bibliothèque, playlists perso, import YouTube/Spotify)
 - `app/admin/classes/page.tsx` - Gestion des cours
 - `app/admin/news/page.tsx` - Gestion des actualités
 - `app/admin/users/page.tsx` - Gestion des utilisateurs
@@ -250,6 +250,7 @@ Le site présente le cours de Yin Yoga avec les informations suivantes :
 - `app/api/news/[id]/route.ts` - Gestion d'une actualité (GET, PATCH, DELETE)
 - `app/api/admin/users/route.ts` - Liste des utilisateurs (admin uniquement)
 - `app/api/admin/bookings/route.ts` - Liste des réservations (admin uniquement)
+- `app/api/admin/playlist-import/route.ts` - Import admin d&apos;un lien YouTube ou Spotify (oEmbed + flux RSS YouTube)
 - `app/api/lunar/route.ts` - Récupération des informations lunaires depuis lunopia.com (phase, illumination, distance) avec parsing robuste des balises `<strong>` ; repli sur `lib/lunar.ts` si scrape KO ; `cache: no-store`
 
 ### Composants
@@ -269,10 +270,15 @@ Le site présente le cours de Yin Yoga avec les informations suivantes :
 - `components/admin/ClassFormModal.tsx` - Formulaire de création/modification de cours ; prop optionnelle `initialDate` (`YYYY-MM-DD`) pour préremplir la date en création (ex. depuis l&apos;agenda d&apos;accueil)
 - `components/admin/NewsFormModal.tsx` - Formulaire de création/modification d'actualité
 - `components/admin/YogaTimer.tsx` - Minuteur circulaire (presets 1–4 min en grille 2×2 / 4 col.) ; ±1 min ; choix de sonnerie douce + volume + bouton Tester ; alarme fin en boucle + bouton Stop
-- `components/admin/MusicPlayer.tsx` - Lecteur playlist zen par catégorie (admin) ; slider volume + note iOS
+- `components/admin/MusicPlayer.tsx` - Lecteur playlist zen (admin) : bibliothèque, hors ligne, mode cours, playlists perso, import YouTube/Spotify
+- `components/admin/CustomPlaylistsPanel.tsx` - Création de playlists locales (morceaux du site + fichiers du téléphone)
+- `components/admin/ImportedPlaylistsPanel.tsx` - Import de liens YouTube / Spotify, ouverture dans l&apos;app native
 - `components/admin/GlobalAudioBar.tsx` - Barre de lecture fixe en bas du site (lecture persistante)
-- `contexts/AudioPlayerContext.tsx` - Contexte audio global (playlist, volume, boucle). Reprise auto si pause non demandée par l&apos;utilisateur ; ignore `AbortError` sur `play()`.
+- `contexts/AudioPlayerContext.tsx` - Contexte audio global (playlist, volume, boucle). Reprise auto si pause non demandée ; Media Session ; Wake Lock « mode cours » ; lecture hors ligne depuis le cache.
 - `lib/yoga-playlist.ts` - Configuration des pistes audio zen (zen, om, temple, pluie, nature) — 14 pistes ≥ 1 h
+- `lib/audio-offline.ts` - Cache navigateur des MP3 du site pour lecture hors ligne
+- `lib/custom-playlists.ts` - Playlists perso (localStorage) + fichiers audio locaux (IndexedDB)
+- `lib/external-playlist.ts` - Validation des URLs YouTube / Spotify
 - `lib/timer-sound.ts` - Sonneries Web Audio douces (gong, bol, cloche, om, pulse sinus) + vibration matérielle ; volume ; `playTimerEndAlert`, `previewTimerRingtone`, `stopTimerAlert`
 - `lib/device.ts` - Détection iOS (volume masqué sur iPhone pour le lecteur HTML)
 - `public/audio/` - Fichiers MP3 libres de droit (≥ 1 h) + `CREDITS.md` ; script `scripts/download-yoga-audio.sh`
@@ -837,6 +843,7 @@ Revue posture : middleware, NextAuth, garde-fous admin API, headers, Zod, upload
 - ✅ Presets minuteur : grille 2×2 sur mobile, 4 colonnes sur écran large (plus de bouton seul).
 - ✅ Fix lecteur audio : changement de volume ne recrée plus l&apos;élément `Audio` (play/pause reste fonctionnel).
 - ✅ Fix pause spontanée du lecteur (octobre 2026) : un `play()` interrompu (`AbortError`, changement de piste) passait l&apos;UI en Pause ; le navigateur (onglet, iOS, sonnerie minuteur, erreur réseau) pouvait aussi couper le son sans reprise. Le lecteur ignore désormais `AbortError`, suit les événements natifs `play`/`pause`/`error`, et reprend tout seul si la lecture n&apos;a pas été arrêtée par l&apos;utilisateur.
+- ✅ Android / cours (décembre 2026) : les MP3 du site peuvent être gardés hors ligne dans le navigateur ou enregistrés sur le téléphone. Mode cours (écran allumé + Media Session + reprise auto). Playlists perso (site + fichiers du téléphone). Import YouTube/Spotify : lecture recommandée dans l&apos;app native, plus fiable que le navigateur.
 - ✅ Volume musique : slider dans `MusicPlayer` et `GlobalAudioBar` (masqué sur iPhone — Safari ignore le volume logiciel HTML).
 - ✅ Minuteur : boutons ±1 min à l&apos;intérieur du cercle.
 - ✅ Fix gong minuteur : reprise AudioContext renforcée + repli contexte éphémère si suspendu en fin de décompte.
