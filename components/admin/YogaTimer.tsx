@@ -1,30 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Minus, Pause, Play, Plus, RotateCcw, Square, Volume2 } from "lucide-react";
+import { useSession } from "next-auth/react";
+import { Heart, Minus, Pause, Play, Plus, RotateCcw, Square } from "lucide-react";
 import {
-  canUseVibration,
-  DEFAULT_TIMER_RINGTONE,
-  DEFAULT_TIMER_VOLUME,
-  getTimerRingtone,
   playTimerEndAlert,
-  previewTimerRingtone,
-  resolveStoredRingtone,
-  setTimerAlertVolume,
   stopTimerAlert,
-  TIMER_RINGTONE_KEY,
-  TIMER_RINGTONES,
-  TIMER_VOLUME_KEY,
   unlockTimerAudio,
-  type TimerRingtoneId,
 } from "@/lib/timer-sound";
-
-const PRESETS = [
-  { label: "1 min", seconds: 60 },
-  { label: "2 min", seconds: 120 },
-  { label: "3 min", seconds: 180 },
-  { label: "4 min", seconds: 240 },
-] as const;
+import {
+  formatTimerPresetLabel,
+  loadTimerPresets,
+  saveTimerPresets,
+} from "@/lib/timer-presets";
 
 const STEP_SECONDS = 60;
 const MIN_SECONDS = 60;
@@ -44,20 +32,19 @@ function formatTime(totalSeconds: number) {
 }
 
 export default function YogaTimer() {
+  const { data: session } = useSession();
+  const userId = (session?.user as { id?: string } | undefined)?.id ?? "";
+
   const [duration, setDuration] = useState(60);
   const [remaining, setRemaining] = useState(60);
   const [status, setStatus] = useState<TimerStatus>("idle");
-  const [ringtone, setRingtone] = useState<TimerRingtoneId>(DEFAULT_TIMER_RINGTONE);
-  const [volume, setVolume] = useState(DEFAULT_TIMER_VOLUME);
   const [alerting, setAlerting] = useState(false);
-  const ringtoneRef = useRef<TimerRingtoneId>(DEFAULT_TIMER_RINGTONE);
-  const volumeRef = useRef(DEFAULT_TIMER_VOLUME);
+  const [presets, setPresets] = useState<number[]>([]);
   const endAtRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const progress = duration > 0 ? remaining / duration : 0;
   const strokeOffset = CIRCUMFERENCE * (1 - progress);
-  const selectedRingtone = getTimerRingtone(ringtone);
-  const isAudioRingtone = selectedRingtone.kind === "audio";
+  const isSaved = presets.includes(duration);
 
   const clearTimer = useCallback(() => {
     if (rafRef.current !== null) {
@@ -76,29 +63,9 @@ export default function YogaTimer() {
     clearTimer();
     setRemaining(0);
     setStatus("finished");
-    playTimerEndAlert(ringtoneRef.current, volumeRef.current);
+    playTimerEndAlert();
     setAlerting(true);
   }, [clearTimer]);
-
-  const selectRingtone = useCallback((next: TimerRingtoneId) => {
-    setRingtone(next);
-    ringtoneRef.current = next;
-    localStorage.setItem(TIMER_RINGTONE_KEY, next);
-    if (getTimerRingtone(next).kind === "audio") {
-      void unlockTimerAudio();
-    }
-  }, []);
-
-  const changeVolume = useCallback((next: number) => {
-    setVolume(next);
-    volumeRef.current = next;
-    setTimerAlertVolume(next);
-    localStorage.setItem(TIMER_VOLUME_KEY, String(next));
-  }, []);
-
-  const previewRingtone = useCallback(() => {
-    void previewTimerRingtone(ringtoneRef.current, volumeRef.current);
-  }, []);
 
   const tick = useCallback(() => {
     if (endAtRef.current === null) return;
@@ -167,6 +134,20 @@ export default function YogaTimer() {
     [canAdjustDuration, clearTimer, duration, remaining, silenceAlert, status],
   );
 
+  const toggleSavedDuration = useCallback(() => {
+    if (!userId || !canAdjustDuration) return;
+    const next = (isSaved
+      ? presets.filter((seconds) => seconds !== duration)
+      : [...presets, duration]
+    ).sort((a, b) => a - b);
+    setPresets(next);
+    saveTimerPresets(userId, next);
+  }, [canAdjustDuration, duration, isSaved, presets, userId]);
+
+  useEffect(() => {
+    setPresets(userId ? loadTimerPresets(userId) : []);
+  }, [userId]);
+
   useEffect(
     () => () => {
       clearTimer();
@@ -175,66 +156,34 @@ export default function YogaTimer() {
     [clearTimer],
   );
 
-  useEffect(() => {
-    ringtoneRef.current = ringtone;
-  }, [ringtone]);
-
-  useEffect(() => {
-    volumeRef.current = volume;
-    setTimerAlertVolume(volume);
-  }, [volume]);
-
-  useEffect(() => {
-    const storedRingtone = localStorage.getItem(TIMER_RINGTONE_KEY);
-    const legacyMode = localStorage.getItem("yoga-timer-alert-mode");
-    const resolved = resolveStoredRingtone(storedRingtone ?? legacyMode);
-    setRingtone(resolved);
-    ringtoneRef.current = resolved;
-
-    const storedVolume = localStorage.getItem(TIMER_VOLUME_KEY);
-    if (storedVolume !== null) {
-      const parsed = Number(storedVolume);
-      if (Number.isFinite(parsed)) {
-        // Volume à 0 = silence total → repartir sur le défaut audible
-        const next =
-          parsed <= 0.05
-            ? DEFAULT_TIMER_VOLUME
-            : Math.min(1, Math.max(0, parsed));
-        setVolume(next);
-        volumeRef.current = next;
-        setTimerAlertVolume(next);
-        if (parsed <= 0.05) {
-          localStorage.setItem(TIMER_VOLUME_KEY, String(next));
-        }
-      }
-    }
-  }, []);
-
   return (
     <div className="rounded-2xl border border-primary/10 bg-white p-6 shadow-canopee-soft sm:p-8">
       <div className="mb-6">
         <h2 className="font-serif text-2xl font-bold text-text-dark">Minuteur</h2>
         <p className="text-sm text-text-dark/60">
-          Choisissez une durée, une sonnerie douce, puis lancez le cercle.
+          Règle la durée, touche le cœur pour l&apos;enregistrer, puis lance le cercle.
+          À la fin, le téléphone vibre jusqu&apos;à Stop.
         </p>
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {PRESETS.map((preset) => (
-          <button
-            key={preset.seconds}
-            type="button"
-            onClick={() => selectPreset(preset.seconds)}
-            className={`w-full rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-              duration === preset.seconds
-                ? "bg-primary text-white"
-                : "bg-accent/60 text-text-dark hover:bg-accent"
-            }`}
-          >
-            {preset.label}
-          </button>
-        ))}
-      </div>
+      {presets.length > 0 && (
+        <div className="mb-6 flex flex-wrap gap-2">
+          {presets.map((seconds) => (
+            <button
+              key={seconds}
+              type="button"
+              onClick={() => selectPreset(seconds)}
+              className={`rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                duration === seconds
+                  ? "bg-primary text-white"
+                  : "bg-accent/60 text-text-dark hover:bg-accent"
+              }`}
+            >
+              {formatTimerPresetLabel(seconds)}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="relative mx-auto mb-6 flex items-center justify-center" style={{ width: SIZE, height: SIZE }}>
         <svg width={SIZE} height={SIZE} className="-rotate-90">
@@ -261,6 +210,16 @@ export default function YogaTimer() {
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center px-4">
+          <button
+            type="button"
+            onClick={toggleSavedDuration}
+            disabled={!canAdjustDuration || !userId}
+            className="mb-1 flex h-8 w-8 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label={isSaved ? "Retirer cette durée des favoris" : "Enregistrer cette durée"}
+            aria-pressed={isSaved}
+          >
+            <Heart className={`h-5 w-5 ${isSaved ? "fill-current" : ""}`} />
+          </button>
           <div className="flex w-full items-center justify-between">
             <button
               type="button"
@@ -286,9 +245,7 @@ export default function YogaTimer() {
           </div>
           <span className="mt-0.5 text-xs uppercase tracking-wider text-text-dark/50">
             {alerting
-              ? selectedRingtone.kind === "vibrate"
-                ? "Alarme"
-                : "Sonnerie"
+              ? "Alarme"
               : status === "finished"
                 ? "Terminé"
                 : status === "running"
@@ -298,60 +255,6 @@ export default function YogaTimer() {
                     : "Prêt"}
           </span>
         </div>
-      </div>
-
-      <div className="mb-6 space-y-3 rounded-xl border border-primary/10 bg-accent/20 px-4 py-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <label htmlFor="timer-ringtone" className="shrink-0 text-sm font-medium text-text-dark">
-            Sonnerie
-          </label>
-          <select
-            id="timer-ringtone"
-            value={ringtone}
-            onChange={(event) => selectRingtone(event.target.value as TimerRingtoneId)}
-            className="w-full rounded-lg border border-primary/15 bg-white px-3 py-2 text-sm text-text-dark outline-none focus:border-primary"
-          >
-            {TIMER_RINGTONES.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={previewRingtone}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-primary/20 px-3 py-2 text-xs font-medium text-primary transition-colors hover:bg-primary/5"
-          >
-            Tester
-          </button>
-        </div>
-        <p className="text-xs text-text-dark/55">{selectedRingtone.description}</p>
-
-        {isAudioRingtone && (
-          <div className="flex items-center gap-2">
-            <Volume2 className="h-4 w-4 shrink-0 text-primary" />
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={volume}
-              onChange={(event) => changeVolume(Number(event.target.value))}
-              className="w-full accent-primary"
-              aria-label="Volume de la sonnerie"
-            />
-            <span className="w-8 shrink-0 text-right text-xs tabular-nums text-text-dark/60">
-              {Math.round(volume * 100)}%
-            </span>
-          </div>
-        )}
-
-        {ringtone === "vibrate" && !canUseVibration() && (
-          <p className="text-[11px] leading-snug text-text-dark/50">
-            Vibration non disponible sur cet appareil (ex. iPhone) — choisissez « Pulse doux » pour un
-            souffle sonore discret.
-          </p>
-        )}
       </div>
 
       <div className="flex flex-wrap justify-center gap-3">

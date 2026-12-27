@@ -2,11 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Download,
   ListMusic,
   Play,
   Repeat,
-  Smartphone,
   Volume2,
 } from "lucide-react";
 import CustomPlaylistsPanel from "@/components/admin/CustomPlaylistsPanel";
@@ -108,11 +106,6 @@ export default function MusicPlayer() {
             </span>
           </span>
         </label>
-        <p className="flex items-start gap-2 text-xs text-text-dark/60">
-          <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-          Tu peux aussi enregistrer un MP3 sur le téléphone et le lire dans
-          l&apos;application Musique / Fichiers : c&apos;est le plus fiable écran éteint.
-        </p>
       </div>
 
       {tab === "mine" && <CustomPlaylistsPanel />}
@@ -228,16 +221,6 @@ export default function MusicPlayer() {
                     >
                       <Play className="h-4 w-4" />
                     </button>
-                  </div>
-                  <div className="mt-2">
-                    <a
-                      href={track.src}
-                      download
-                      className="inline-flex items-center gap-1 rounded-full border border-primary/15 px-3 py-1 text-xs text-primary"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Enregistrer sur le téléphone
-                    </a>
                   </div>
                 </li>
               );
