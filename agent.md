@@ -845,7 +845,8 @@ Revue posture : middleware, NextAuth, garde-fous admin API, headers, Zod, upload
 - ✅ Fix pause spontanée du lecteur (octobre 2026) : un `play()` interrompu (`AbortError`, changement de piste) passait l&apos;UI en Pause ; le navigateur (onglet, iOS, sonnerie minuteur, erreur réseau) pouvait aussi couper le son sans reprise. Le lecteur ignore désormais `AbortError`, suit les événements natifs `play`/`pause`/`error`, et reprend tout seul si la lecture n&apos;a pas été arrêtée par l&apos;utilisateur.
 - ✅ Android / cours (décembre 2026) : les MP3 du site peuvent être gardés hors ligne dans le navigateur ou enregistrés sur le téléphone. Mode cours (écran allumé + Media Session + reprise auto). Playlists perso (site + fichiers du téléphone). Import YouTube/Spotify : lecture recommandée dans l&apos;app native, plus fiable que le navigateur.
 - ✅ Déployé sur VPS (déc. 2026) : `Carol` @ `17ab13b` — pull, build, `pm2 restart canopee`.
-- 🚧 Connexion Google (déc. 2026) : NextAuth reçoit 403 sur `googleapis.com/oauth2/v3/certs` car le VPS sort en IPv6. Correctif : DNS IPv4 first (`next.config.js` + `NODE_OPTIONS` PM2). Admin Google : `vincent.chauvaux@gmail.com`.
+- ✅ Connexion Google (déc. 2026) : NextAuth recevait 403 sur `googleapis.com/oauth2/v3/certs` car le VPS sortait en IPv6. Correctif : DNS IPv4 first (`next.config.js` + `NODE_OPTIONS` PM2). Admin Google : `vincent.chauvaux@gmail.com`.
+- ✅ Déployé sur VPS (déc. 2026) : `Carol` @ `e5b1753` — pull, build, PM2 relancé via `ecosystem.config.js` (IPv4 first).
 - ✅ Volume musique : slider dans `MusicPlayer` et `GlobalAudioBar` (masqué sur iPhone — Safari ignore le volume logiciel HTML).
 - ✅ Minuteur : boutons ±1 min à l&apos;intérieur du cercle.
 - ✅ Fix gong minuteur : reprise AudioContext renforcée + repli contexte éphémère si suspendu en fin de décompte.
