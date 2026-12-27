@@ -112,28 +112,18 @@ export default function MusicPlayer() {
         </p>
       </div>
 
-      <div className="mb-5 grid grid-cols-3 gap-2">
-        {(
-          [
-            ["library", "Bibliothèque"],
-            ["mine", "Mes playlists"],
-            ["import", "YouTube / Spotify"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTab(id)}
-            className={`rounded-xl border px-2 py-2 text-sm ${
-              tab === id
-                ? "border-primary bg-primary/10 text-text-dark"
-                : "border-primary/10 text-text-dark/70"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <label className="mb-5 block">
+        <span className="mb-2 block text-sm font-medium text-text-dark">Affichage</span>
+        <select
+          value={tab}
+          onChange={(event) => setTab(event.target.value as PlayerTab)}
+          className="w-full rounded-xl border border-primary/15 bg-white px-3 py-3 text-sm text-text-dark"
+        >
+          <option value="library">Bibliothèque</option>
+          <option value="mine">Mes playlists</option>
+          <option value="import">YouTube / Spotify</option>
+        </select>
+      </label>
 
       <div className="mb-5 space-y-3 rounded-xl border border-primary/10 bg-accent/20 px-4 py-3">
         <label className="flex items-start gap-2 text-sm text-text-dark">

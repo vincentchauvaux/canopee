@@ -270,7 +270,7 @@ Le site présente le cours de Yin Yoga avec les informations suivantes :
 - `components/admin/ClassFormModal.tsx` - Formulaire de création/modification de cours ; prop optionnelle `initialDate` (`YYYY-MM-DD`) pour préremplir la date en création (ex. depuis l&apos;agenda d&apos;accueil)
 - `components/admin/NewsFormModal.tsx` - Formulaire de création/modification d'actualité
 - `components/admin/YogaTimer.tsx` - Minuteur circulaire (presets 1–4 min en grille 2×2 / 4 col.) ; ±1 min ; choix de sonnerie douce + volume + bouton Tester ; alarme fin en boucle + bouton Stop
-- `components/admin/MusicPlayer.tsx` - Lecteur playlist zen (admin) : bibliothèque, hors ligne, mode cours, playlists perso, import YouTube/Spotify
+- `components/admin/MusicPlayer.tsx` - Lecteur playlist zen (admin) : bibliothèque, hors ligne, mode cours, playlists perso, import YouTube/Spotify. Sur mobile, le choix Bibliothèque / Mes playlists / YouTube-Spotify se fait via un menu déroulant.
 - `components/admin/CustomPlaylistsPanel.tsx` - Création de playlists locales (morceaux du site + fichiers du téléphone)
 - `components/admin/ImportedPlaylistsPanel.tsx` - Import de liens YouTube / Spotify, ouverture dans l&apos;app native
 - `components/admin/GlobalAudioBar.tsx` - Barre de lecture fixe en bas du site (lecture persistante)
@@ -847,6 +847,7 @@ Revue posture : middleware, NextAuth, garde-fous admin API, headers, Zod, upload
 - ✅ Déployé sur VPS (déc. 2026) : `Carol` @ `17ab13b` — pull, build, `pm2 restart canopee`.
 - ✅ Connexion Google (déc. 2026) : NextAuth recevait 403 sur `googleapis.com/oauth2/v3/certs` car le VPS sortait en IPv6. Correctif : DNS IPv4 first (`next.config.js` + `NODE_OPTIONS` PM2). Admin Google : `vincent.chauvaux@gmail.com`.
 - ✅ Déployé sur VPS (déc. 2026) : `Carol` @ `e5b1753` — pull, build, PM2 relancé via `ecosystem.config.js` (IPv4 first).
+- ✅ Lecteur mobile (déc. 2026) : les 3 onglets Bibliothèque / Mes playlists / YouTube-Spotify sont remplacés par un menu déroulant, pour éviter le texte coupé sur téléphone.
 - ✅ Volume musique : slider dans `MusicPlayer` et `GlobalAudioBar` (masqué sur iPhone — Safari ignore le volume logiciel HTML).
 - ✅ Minuteur : boutons ±1 min à l&apos;intérieur du cercle.
 - ✅ Fix gong minuteur : reprise AudioContext renforcée + repli contexte éphémère si suspendu en fin de décompte.
