@@ -54,7 +54,7 @@ export default function AdminOutilsPage() {
           </h1>
           <p className="text-text-dark/60">
             Minuteur circulaire et musique zen pour accompagner vos séances.
-            Sur téléphone, télécharge les morceaux et active le mode cours pour limiter les coupures.
+            Sur téléphone, active le mode cours. Les morceaux lancés sont gardés hors ligne automatiquement.
           </p>
         </div>
 

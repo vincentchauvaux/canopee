@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Download,
-  HardDriveDownload,
   ListMusic,
   Play,
   Repeat,
@@ -13,11 +12,7 @@ import {
 import CustomPlaylistsPanel from "@/components/admin/CustomPlaylistsPanel";
 import ImportedPlaylistsPanel from "@/components/admin/ImportedPlaylistsPanel";
 import { useAudioPlayer } from "@/contexts/AudioPlayerContext";
-import {
-  downloadTrackToCache,
-  isTrackCached,
-  listCachedTrackSrcs,
-} from "@/lib/audio-offline";
+import { listCachedTrackSrcs } from "@/lib/audio-offline";
 import { isIosDevice } from "@/lib/device";
 import {
   formatDuration,
@@ -58,14 +53,11 @@ export default function MusicPlayer() {
   const [selectedCategory, setSelectedCategory] = useState<PlaylistCategory>("zen");
   const [isIos, setIsIos] = useState(false);
   const [cachedSrcs, setCachedSrcs] = useState<string[]>([]);
-  const [downloadSrc, setDownloadSrc] = useState<string | null>(null);
-  const [downloadRatio, setDownloadRatio] = useState(0);
-  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   useEffect(() => {
     setIsIos(isIosDevice());
     void listCachedTrackSrcs().then(setCachedSrcs);
-  }, []);
+  }, [currentTrack]);
 
   const tracks = useMemo(
     () => getCategoryTracks(selectedCategory),
@@ -77,38 +69,14 @@ export default function MusicPlayer() {
     [selectedCategory],
   );
 
-  const refreshCache = async () => {
-    setCachedSrcs(await listCachedTrackSrcs());
-  };
-
-  const downloadTrack = async (src: string) => {
-    setDownloadError(null);
-    setDownloadSrc(src);
-    setDownloadRatio(0);
-    try {
-      await downloadTrackToCache(src, setDownloadRatio);
-      await refreshCache();
-    } catch {
-      setDownloadError("Téléchargement hors ligne impossible.");
-    } finally {
-      setDownloadSrc(null);
-    }
-  };
-
-  const downloadCategory = async () => {
-    for (const track of tracks) {
-      if (await isTrackCached(track.src)) continue;
-      await downloadTrack(track.src);
-    }
-  };
-
   return (
     <div className="rounded-2xl border border-primary/10 bg-white p-6 shadow-canopee-soft sm:p-8">
       <div className="mb-6">
         <h2 className="font-serif text-2xl font-bold text-text-dark">Musique zen</h2>
         <p className="text-sm text-text-dark/60">
-          Pour un cours, télécharge les morceaux et active le mode cours. Android
-          coupe souvent le son si le réseau faiblit ou si le navigateur passe en arrière-plan.
+          Pour un cours, active le mode cours. Les morceaux lancés sont gardés
+          hors ligne automatiquement. Android coupe souvent le son si le réseau
+          faiblit ou si le navigateur passe en arrière-plan.
         </p>
       </div>
 
@@ -189,26 +157,14 @@ export default function MusicPlayer() {
             </label>
           </div>
 
-          <div className="mb-5 flex flex-col gap-2 sm:flex-row">
-            <button
-              type="button"
-              onClick={() => playCategory(selectedCategory)}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-primary-light sm:w-auto"
-            >
-              <ListMusic className="h-4 w-4" />
-              Lancer la playlist {PLAYLIST_CATEGORIES.find((c) => c.id === selectedCategory)?.label}
-            </button>
-            <button
-              type="button"
-              onClick={() => void downloadCategory()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-primary/20 px-5 py-3 text-sm font-medium text-primary sm:w-auto"
-            >
-              <HardDriveDownload className="h-4 w-4" />
-              Garder cette catégorie hors ligne
-            </button>
-          </div>
-
-          {downloadError && <p className="mb-3 text-sm text-red-700">{downloadError}</p>}
+          <button
+            type="button"
+            onClick={() => playCategory(selectedCategory)}
+            className="mb-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-primary-light sm:w-auto"
+          >
+            <ListMusic className="h-4 w-4" />
+            Lancer la playlist {PLAYLIST_CATEGORIES.find((c) => c.id === selectedCategory)?.label}
+          </button>
 
           {currentTrack && category === selectedCategory && (
             <div className="mb-4 rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-text-dark">
@@ -245,7 +201,6 @@ export default function MusicPlayer() {
             {tracks.map((track, index) => {
               const isCurrent = currentTrack?.id === track.id;
               const cached = cachedSrcs.includes(track.src);
-              const downloading = downloadSrc === track.src;
               return (
                 <li
                   key={track.id}
@@ -274,20 +229,7 @@ export default function MusicPlayer() {
                       <Play className="h-4 w-4" />
                     </button>
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={cached || downloading}
-                      onClick={() => void downloadTrack(track.src)}
-                      className="inline-flex items-center gap-1 rounded-full border border-primary/15 px-3 py-1 text-xs text-primary disabled:opacity-50"
-                    >
-                      <HardDriveDownload className="h-3.5 w-3.5" />
-                      {cached
-                        ? "Disponible hors ligne"
-                        : downloading
-                          ? `Téléchargement ${Math.round(downloadRatio * 100)} %`
-                          : "Garder hors ligne"}
-                    </button>
+                  <div className="mt-2">
                     <a
                       href={track.src}
                       download

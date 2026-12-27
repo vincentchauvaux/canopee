@@ -19,6 +19,23 @@ export async function listCachedTrackSrcs() {
     .filter((pathname) => pathname.startsWith("/audio/"));
 }
 
+const cachingInFlight = new Map<string, Promise<void>>();
+
+export function cacheTrackInBackground(src: string) {
+  if (!src.startsWith("/audio/")) return;
+  if (cachingInFlight.has(src)) return;
+
+  const task = downloadTrackToCache(src)
+    .catch(() => {
+      // La lecture en streaming continue même si le cache échoue.
+    })
+    .finally(() => {
+      cachingInFlight.delete(src);
+    });
+
+  cachingInFlight.set(src, task);
+}
+
 export async function downloadTrackToCache(
   src: string,
   onProgress?: (ratio: number) => void,

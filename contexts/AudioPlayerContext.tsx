@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { resolveCachedPlaybackUrl } from "@/lib/audio-offline";
+import { cacheTrackInBackground, resolveCachedPlaybackUrl } from "@/lib/audio-offline";
 import {
   getCategoryLabel,
   getCategoryTracks,
@@ -193,6 +193,7 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
       if (shouldPlay) {
         setIsActive(true);
         void requestPlay(audio);
+        cacheTrackInBackground(track.src);
       }
     },
     [clearResumeTimer, releaseObjectUrl, requestPlay, updateMediaSession],

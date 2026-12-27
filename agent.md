@@ -270,13 +270,13 @@ Le site présente le cours de Yin Yoga avec les informations suivantes :
 - `components/admin/ClassFormModal.tsx` - Formulaire de création/modification de cours ; prop optionnelle `initialDate` (`YYYY-MM-DD`) pour préremplir la date en création (ex. depuis l&apos;agenda d&apos;accueil)
 - `components/admin/NewsFormModal.tsx` - Formulaire de création/modification d'actualité
 - `components/admin/YogaTimer.tsx` - Minuteur circulaire (presets 1–4 min en grille 2×2 / 4 col.) ; ±1 min ; choix de sonnerie douce + volume + bouton Tester ; alarme fin en boucle + bouton Stop
-- `components/admin/MusicPlayer.tsx` - Lecteur playlist zen (admin) : bibliothèque, hors ligne, mode cours, playlists perso, import YouTube/Spotify. Sur mobile, le choix Bibliothèque / Mes playlists / YouTube-Spotify se fait via un menu déroulant.
+- `components/admin/MusicPlayer.tsx` - Lecteur playlist zen (admin) : bibliothèque, mode cours, playlists perso, import YouTube/Spotify. Les morceaux lancés sont mis en cache hors ligne automatiquement. Sur mobile, le choix Bibliothèque / Mes playlists / YouTube-Spotify se fait via un menu déroulant.
 - `components/admin/CustomPlaylistsPanel.tsx` - Création de playlists locales (morceaux du site + fichiers du téléphone)
 - `components/admin/ImportedPlaylistsPanel.tsx` - Import de liens YouTube / Spotify, ouverture dans l&apos;app native
 - `components/admin/GlobalAudioBar.tsx` - Barre de lecture fixe en bas du site (lecture persistante)
 - `contexts/AudioPlayerContext.tsx` - Contexte audio global (playlist, volume, boucle). Reprise auto si pause non demandée ; Media Session ; Wake Lock « mode cours » ; lecture hors ligne depuis le cache.
 - `lib/yoga-playlist.ts` - Configuration des pistes audio zen (zen, om, temple, pluie, nature) — 14 pistes ≥ 1 h
-- `lib/audio-offline.ts` - Cache navigateur des MP3 du site pour lecture hors ligne
+- `lib/audio-offline.ts` - Cache navigateur des MP3 du site ; mise en cache automatique dès qu&apos;un morceau est lancé
 - `lib/custom-playlists.ts` - Playlists perso (localStorage) + fichiers audio locaux (IndexedDB)
 - `lib/external-playlist.ts` - Validation des URLs YouTube / Spotify
 - `lib/timer-sound.ts` - Sonneries Web Audio douces (gong, bol, cloche, om, pulse sinus) + vibration matérielle ; volume ; `playTimerEndAlert`, `previewTimerRingtone`, `stopTimerAlert`
@@ -848,6 +848,7 @@ Revue posture : middleware, NextAuth, garde-fous admin API, headers, Zod, upload
 - ✅ Connexion Google (déc. 2026) : NextAuth recevait 403 sur `googleapis.com/oauth2/v3/certs` car le VPS sortait en IPv6. Correctif : DNS IPv4 first (`next.config.js` + `NODE_OPTIONS` PM2). Admin Google : `vincent.chauvaux@gmail.com`.
 - ✅ Déployé sur VPS (déc. 2026) : `Carol` @ `e5b1753` — pull, build, PM2 relancé via `ecosystem.config.js` (IPv4 first).
 - ✅ Lecteur mobile (déc. 2026) : les 3 onglets Bibliothèque / Mes playlists / YouTube-Spotify sont remplacés par un menu déroulant, pour éviter le texte coupé sur téléphone.
+- ✅ Hors ligne automatique (déc. 2026) : dès qu&apos;un morceau du site est lancé, il est gardé hors ligne. Plus de bouton « Garder hors ligne ».
 - ✅ Volume musique : slider dans `MusicPlayer` et `GlobalAudioBar` (masqué sur iPhone — Safari ignore le volume logiciel HTML).
 - ✅ Minuteur : boutons ±1 min à l&apos;intérieur du cercle.
 - ✅ Fix gong minuteur : reprise AudioContext renforcée + repli contexte éphémère si suspendu en fin de décompte.
