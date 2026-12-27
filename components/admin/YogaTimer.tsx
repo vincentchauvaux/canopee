@@ -286,14 +286,16 @@ export default function YogaTimer() {
             {status === "finished" ? "Relancer" : "Démarrer"}
           </button>
         )}
-        <button
-          type="button"
-          onClick={resetTimer}
-          className="inline-flex items-center gap-2 rounded-full border border-primary/20 px-5 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/5"
-        >
-          <RotateCcw className="h-4 w-4" />
-          Reset
-        </button>
+        {status === "paused" && (
+          <button
+            type="button"
+            onClick={resetTimer}
+            className="inline-flex items-center gap-2 rounded-full border border-primary/20 px-5 py-2.5 text-sm font-medium text-primary transition-colors hover:bg-primary/5"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Reset
+          </button>
+        )}
       </div>
     </div>
   );

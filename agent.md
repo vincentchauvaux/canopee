@@ -269,7 +269,7 @@ Le site présente le cours de Yin Yoga avec les informations suivantes :
 - `lib/lunar.ts` - Calcul partagé illumination / phase (source de vérité pour le % et le graphique du footer)
 - `components/admin/ClassFormModal.tsx` - Formulaire de création/modification de cours ; prop optionnelle `initialDate` (`YYYY-MM-DD`) pour préremplir la date en création (ex. depuis l&apos;agenda d&apos;accueil)
 - `components/admin/NewsFormModal.tsx` - Formulaire de création/modification d'actualité
-- `components/admin/YogaTimer.tsx` - Minuteur circulaire ; ±1 min ; cœur dans le cercle pour enregistrer la durée ; presets perso par profil (vide au départ) ; alarme vibration jusqu&apos;à Stop
+- `components/admin/YogaTimer.tsx` - Minuteur circulaire ; ±1 min ; cœur dans le cercle pour enregistrer la durée ; presets perso par profil (vide au départ) ; alarme vibration jusqu&apos;à Stop ; bouton Reset visible seulement en pause
 - `components/admin/MusicPlayer.tsx` - Lecteur playlist zen (admin) : bibliothèque, mode cours, playlists perso, import YouTube/Spotify. Les morceaux lancés sont mis en cache hors ligne automatiquement. Pas de bouton d&apos;enregistrement sur le téléphone. Sur mobile, le choix Bibliothèque / Mes playlists / YouTube-Spotify se fait via un menu déroulant.
 - `components/admin/CustomPlaylistsPanel.tsx` - Création de playlists locales (morceaux du site + fichiers du téléphone)
 - `components/admin/ImportedPlaylistsPanel.tsx` - Import de liens YouTube / Spotify, ouverture dans l&apos;app native
@@ -854,6 +854,8 @@ Revue posture : middleware, NextAuth, garde-fous admin API, headers, Zod, upload
 - ✅ Lecteur (déc. 2026) : plus de bouton « Enregistrer sur le téléphone ». Les morceaux lancés restent gardés hors ligne automatiquement.
 - ✅ Minuteur (déc. 2026) : plus de choix de sonnerie ni de bouton Tester. Android vibre au maximum. iPhone : Safari n&apos;a pas `navigator.vibrate` ; l&apos;alarme joue `timer-vibrator.wav` pour faire vibrer le haut-parleur jusqu&apos;à Stop.
 - ✅ Presets minuteur (déc. 2026) : plus de boutons 1–4 min. Un cœur dans le cercle enregistre la durée ; les favoris apparaissent en boutons simples, propres à chaque profil.
+- ✅ Déployé sur VPS (déc. 2026) : `Carol` @ `a65e074` — pull, build, `pm2 restart canopee`.
+- ✅ Minuteur (déc. 2026) : le bouton Reset n&apos;apparaît que lorsque le minuteur est en pause.
 - ✅ Volume musique : slider dans `MusicPlayer` et `GlobalAudioBar` (masqué sur iPhone — Safari ignore le volume logiciel HTML).
 - ✅ Minuteur : boutons ±1 min à l&apos;intérieur du cercle.
 - ✅ Fix gong minuteur : reprise AudioContext renforcée + repli contexte éphémère si suspendu en fin de décompte.
